@@ -266,7 +266,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
           <label>Heure de fin <span class="opt">(facultatif)</span><input type="time" id="tH2"></label>
         </div>
         <div class="row2">
-          <label>Kilométrage (km)<input type="number" id="tKm" min="0.1" max="2000" step="0.1" inputmode="decimal" required></label>
+          <label>Kilométrage (km)<input type="text" id="tKm" inputmode="decimal" autocomplete="off" pattern="\s*[0-9]+([.,][0-9]*)?\s*" placeholder="ex. 6,4" required></label>
           <label>Durée (minutes) <span class="opt">(calculée avec les heures)</span><input type="number" id="tMin" min="0" max="1440" step="1" inputmode="numeric"></label>
         </div>
         <label>Accompagnateur <span class="opt">(facultatif)</span><input id="tWho" maxlength="40" list="whoList"><datalist id="whoList"></datalist></label>
@@ -651,7 +651,7 @@ function resetForm(){
 function openWizard(){$("entry").classList.remove("hidden");showStep(1)}
 function fillForm(t){
   editing=t;sel={trafic:t.trafic,lieux:new Set(t.lieux),lum:new Set(t.lum),meteo:new Set(t.meteo),man:new Set(t.man)};
-  $("tName").value=t.name;$("tDate").value=t.date;$("tH1").value=t.h1;$("tH2").value=t.h2;$("tKm").value=t.km;$("tMin").value=t.min||"";$("tWho").value=t.who;$("tNote").value=t.note;
+  $("tName").value=t.name;$("tDate").value=t.date;$("tH1").value=t.h1;$("tH2").value=t.h2;$("tKm").value=String(t.km).replace(".",",");$("tMin").value=t.min||"";$("tWho").value=t.who;$("tNote").value=t.note;
   $("entryTitle").textContent="Modifier le trajet";renderOpts();
 }
 $("fTrip").addEventListener("click",e=>{
@@ -754,7 +754,7 @@ $("gStart").onclick=()=>startWatch(false);
 function fillFromGps(end){
   resetForm();fromGps=true;const s=new Date(t0);
   $("tDate").value=ymd(s);$("tH1").value=hm(s);$("tH2").value=hm(end);
-  $("tKm").value=Math.max(.1,Math.round(dist*10)/10);$("tMin").value=Math.max(1,Math.round((end-s)/60000));
+  $("tKm").value=String(Math.max(.1,Math.round(dist*10)/10)).replace(".",",");$("tMin").value=Math.max(1,Math.round((end-s)/60000));
   $("entry").classList.remove("hidden");showStep(1);
   $("tMsg").textContent=pts?"Vérifie le kilométrage (corrige-le avec le compteur si besoin), puis complète les étapes.":"Aucune position reçue : corrige le kilométrage avec le compteur.";
 }
