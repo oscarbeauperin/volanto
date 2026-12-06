@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2a2d32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Volanto">
+<title>Volanto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: encourageant, clair, un carnet de route pour un ado de 16 ans
+   IDEA: la route elle-même — une borne kilométrique et un ruban d'asphalte qui mène à 3000 km
+   PICTURE: bande d'asphalte pleine largeur, ligne blanche, voiture qui avance, bornes 0 → 3000
+   COLOUR and TYPE: asphalte #2a2d32, rouge borne #d6281c, blanc, jaune chantier #ffc61a ; Barlow Condensed (signalisation) + Barlow
+   LAYOUT: titre sobre, la route et la borne d'abord, chiffres clés, puis saisie, historique, réglages */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f6,#141619);--card:light-dark(#fff,#1e2125);--ink:light-dark(#17191c,#eef0f2);--mute:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dcdfe3,#33373d);--road:#2a2d32;--red:#d6281c;--yel:#ffc61a;--ok:light-dark(#16794a,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,44px);font-weight:800;text-wrap:balance}
+h2{font-size:28px;font-weight:700;margin-bottom:14px}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{padding-bottom:16px}
+header p{margin:6px 0 0;color:var(--mute)}
+.sync{font-size:13px;color:var(--mute)}
+/* route */
+.road{background:var(--road);color:#fff;padding-block:28px 34px}
+.roadgrid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(18px,4vw,48px);align-items:center}
+.borne{width:150px;background:#fff;color:#17191c;border-radius:75px 75px 10px 10px;text-align:center;padding:0 0 16px;overflow:hidden;box-shadow:0 10px 0 -2px #00000055}
+.borne .cap{background:var(--red);color:#fff;height:62px;display:grid;place-items:center;font:700 18px "Barlow Condensed",sans-serif;padding-top:8px}
+.borne .num{font-size:52px;font-weight:800;margin-top:12px}
+.borne small{display:block;font-size:14px;color:#444}
+.track{position:relative;height:92px;margin-top:6px}
+.asph{position:absolute;inset:26px 0 26px;background:#3a3e44;border-radius:6px;overflow:hidden}
+.asph::before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:repeating-linear-gradient(90deg,#fff 0 26px,transparent 26px 46px);opacity:.85}
+.done{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffc61a33,#ffc61a66);transition:width .8s ease}
+.car{position:absolute;top:28px;width:56px;height:36px;margin-left:-28px;transition:left .8s ease}
+.post{position:absolute;bottom:-8px;transform:translateX(-50%);font:700 13px "Barlow Condensed",sans-serif;color:#cfd3d8;white-space:nowrap}
+.post::before{content:"";display:block;width:10px;height:14px;margin:0 auto 2px;background:#fff;border-top:5px solid var(--red);border-radius:5px 5px 1px 1px}
+.post:first-of-type{transform:none}.post.end{transform:translateX(-100%)}
+.verdict{font:600 clamp(19px,2.6vw,24px)/1.25 Barlow,sans-serif;margin:0 0 4px;text-wrap:balance}
+.verdict b{color:var(--yel)}
+.road .sub{color:#c9cdd3;margin:0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.stat{background:#ffffff12;border-radius:10px;padding:12px 14px}
+.stat .num{font-size:34px;font-weight:700}
+.stat .num.y{color:var(--yel)}
+.stat span{display:block;font-size:14px;color:#c9cdd3}
+.meter{height:8px;border-radius:4px;background:#ffffff22;margin-top:8px;overflow:hidden}.meter i{display:block;height:100%;background:var(--yel)}
+/* cards */
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,24px)}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:16px}
+.seg button{flex:1;border:0;background:none;color:var(--mute);font:600 16px Barlow,sans-serif;min-height:44px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--road);color:#fff}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:12px}
+label .opt{font-weight:400;color:var(--mute)}
+input,select,textarea{display:block;width:100%;margin-top:5px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;min-height:46px;padding:9px 12px}
+textarea{min-height:64px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.chips button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;min-height:40px;padding:0 14px;font:500 15px Barlow,sans-serif;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:10px;border:0;font:700 17px Barlow,sans-serif;cursor:pointer;background:var(--red);color:#fff}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.big{width:100%;min-height:58px;font-size:20px}
+.btn.go{background:var(--ok);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.gpsbox{text-align:center}
+.gpslive{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.gpslive div{background:var(--bg);border-radius:10px;padding:10px 4px}
+.gpslive .num{font-size:30px;font-weight:700}
+.gpslive span{font-size:13px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.warn{background:light-dark(#fff4d1,#3a3016);border:1px solid light-dark(#f0d27a,#6b5822);color:var(--ink);border-radius:10px;padding:12px 14px;font-size:15px;text-align:left;margin-top:12px}
+.msg{min-height:22px;font-size:15px;color:var(--ok);margin-top:8px}
+/* weeks */
+.weeks{display:grid;gap:7px;margin-bottom:6px}
+.wk{display:grid;grid-template-columns:72px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:14px}
+.wk .bar{position:relative;height:18px;background:var(--bg);border-radius:4px}
+.wk .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--mute)}
+.wk .bar i.hit{background:var(--ok)}
+.wk .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--red)}
+.wk .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{font-size:13px;color:var(--mute)}
+.legend b{display:inline-block;width:10px;height:10px;background:var(--red);vertical-align:-1px;margin-right:4px}
+.h3{font:700 21px "Barlow Condensed",sans-serif;margin:18px 0 10px}
+.wt{width:100%;border-collapse:collapse;font-size:15px}
+.wt th{text-align:right;font-weight:600;color:var(--mute);font-size:13px;padding:0 0 6px 8px;border-bottom:1px solid var(--line)}
+.wt th:first-child,.wt td:first-child{text-align:left;padding-left:0}
+.wt td{text-align:right;padding:7px 0 7px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wt td small{display:block;color:var(--mute);font-size:13px}
+.wt tr.cur td{font-weight:600}
+.wt tr.rep td{color:var(--mute)}
+.pos{color:var(--ok)}.neg{color:light-dark(#c0261b,#ff7a6e)}
+.road .pos{color:#6fe0a6}.road .neg{color:#ff8a7e}
+.scroll{overflow-x:auto}
+.lnk{background:none;border:0;padding:0;color:var(--red);font:600 14px Barlow,sans-serif;text-decoration:underline;cursor:pointer;min-height:auto}
+/* trips */
+.trips{list-style:none;margin:0;padding:0}
+.trip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.trip:first-child{border-top:0}
+.trip .t{font-weight:600}
+.trip .d{font-size:14px;color:var(--mute)}
+.trip .k{font:700 24px "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.trip .ops{grid-column:1/-1;display:flex;gap:8px}
+.trip .ops button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;min-height:36px;padding:0 12px;font:500 14px Barlow,sans-serif;cursor:pointer}
+.trip .ops button.del.arm{background:var(--red);color:#fff;border-color:var(--red)}
+.tag{display:inline-block;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin:2px 4px 0 0}
+.empty{color:var(--mute);padding:10px 0}
+.hidden{display:none!important}
+.setup{max-width:560px}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.roadgrid{grid-template-columns:minmax(0,1fr)}.borne{width:132px;margin:0 auto}.borne .num{font-size:44px}.verdict{text-align:center}.road .sub{text-align:center}.row2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.done,.car{transition:none}}
+/* pages + barre */
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.narrow{max-width:720px}
+.ptitle{font-size:clamp(32px,6vw,44px);margin-bottom:18px}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;background:var(--card);border-top:1px solid var(--line);padding:6px max(2vw,6px) calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px #0000001a}
+.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--mute);font:600 12px Barlow,sans-serif;min-height:52px;padding:4px 2px;cursor:pointer;border-radius:10px;line-height:1.15;text-align:center}
+.tabbar svg{width:24px;height:24px;fill:currentColor}
+.tabbar button[aria-current=page]{color:var(--ink)}
+.tabbar button[aria-current=page]:not(.drive) svg{fill:var(--red)}
+.tabbar .drive{color:var(--ink);font-size:13px;font-weight:700}
+.tabbar .wheel{display:grid;place-items:center;width:66px;height:66px;margin-top:-30px;border-radius:50%;background:var(--red);border:4px solid var(--card);box-shadow:0 6px 14px #d6281c55}
+.tabbar .wheel svg{width:36px;height:36px;fill:#fff}
+.tabbar .drive.live .wheel{background:var(--ok);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px #16794a33}}
+.cta{background:var(--red);font:800 26px "Barlow Condensed",sans-serif;min-height:68px;letter-spacing:.02em}
+.choice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:18px}
+.choice button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px;min-height:120px;color:var(--ink);cursor:pointer;font:16px Barlow,sans-serif}
+.choice svg{width:32px;height:32px;fill:var(--red)}
+.choice b{font:700 22px "Barlow Condensed",sans-serif}
+.choice span{font-size:14px;color:var(--mute)}
+.choice button[aria-pressed=true]{border-color:var(--red);background:light-dark(#fff1ef,#2c1a18)}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fig2{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fig2 .num{font-size:36px;font-weight:700}
+.fig2 span{display:block;font-size:14px;color:var(--mute)}
+.fig2.wide{grid-column:1/-1}
+@media(max-width:420px){.choice{grid-template-columns:minmax(0,1fr)}.choice button{min-height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}.choice span{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.tabbar .drive.live .wheel{animation:none}}
+/* étapes de saisie */
+:root{--blue:light-dark(#1f6feb,#6ea8ff)}
+.steps{display:flex;gap:6px;list-style:none;padding:0;margin:0 0 16px;flex-wrap:wrap}
+.steps button{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:var(--bg);color:var(--mute);font:700 16px Barlow,sans-serif;cursor:pointer;padding:0}
+.steps button.past{border-color:var(--red);color:var(--red)}
+.steps button[aria-current=step]{background:var(--red);border-color:var(--red);color:#fff}
+.steps button:disabled{opacity:.45;cursor:default}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px 12px;background:var(--bg);border:2px solid var(--line);border-radius:14px;color:var(--ink);font:600 15px/1.2 Barlow,sans-serif;cursor:pointer;text-align:center;min-height:118px;justify-content:center}
+.tile svg{width:56px;height:56px}
+.tile::after{content:"";position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;border:2px solid var(--line);background:var(--card)}
+.tile[aria-pressed=true]{border-color:var(--red);background:light-dark(#fff1ef,#2c1a18)}
+.tile[aria-pressed=true]::after{border-color:var(--red);background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E") center/16px no-repeat}
+.wnav{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:space-between;margin-top:16px;padding:10px 0;background:var(--card);z-index:5}
+.wnav .btn{flex:1}
+.recap{background:var(--bg);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.recap b{font:700 26px "Barlow Condensed",sans-serif}
+.recap .d{color:var(--mute);font-size:14px}
+/* statistiques */
+.sg{margin-bottom:16px}.sg h3{font:700 18px "Barlow Condensed",sans-serif;margin:0 0 6px}
+.srow{display:grid;grid-template-columns:30px minmax(0,8.5em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.srow svg{width:28px;height:28px}
+.srow .bar{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}.srow .bar i{display:block;height:100%;background:var(--red);border-radius:6px}
+.srow .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.srow.zero{color:var(--mute)}.srow.zero .v{color:light-dark(#c0261b,#ff7a6e)}
+.gate{position:fixed;inset:0;z-index:50;background:var(--road);color:#fff;display:grid;place-items:center;padding:24px;overflow:auto}
+.gatebox{max-width:420px;text-align:center}
+.glogo svg{width:112px;height:112px;margin:0 auto 16px;display:block;filter:drop-shadow(0 8px 16px #0006)}
+.brand{display:flex;align-items:center;gap:8px;font:800 20px "Barlow Condensed",sans-serif;margin-bottom:8px}.brand svg{width:28px;height:28px}
+.gatebox h1{font-size:clamp(30px,8vw,40px);margin-bottom:10px}
+.gatebox p{color:#d5d9de}
+.gatebox .lnk{color:#fff;margin-top:14px;font-size:15px}
+</style>
+<style>
+:root{--nb:56px}
+body{padding-bottom:calc(96px + var(--nb) + env(safe-area-inset-bottom))}
+.tabbar{bottom:calc(var(--nb) + env(safe-area-inset-bottom));padding-bottom:6px}
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--nb) + env(safe-area-inset-bottom));background:var(--card);z-index:19}
+.wnav{bottom:calc(84px + var(--nb) + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<section class="page" id="pg-accueil" data-page="accueil">
+<header class="band"><div class="wrap">
+  <div class="brand"><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#1f6feb"/><circle cx="60" cy="60" r="36" fill="none" stroke="#fff" stroke-width="10"/><circle cx="60" cy="60" r="9" fill="#fff"/><path d="M24 56h27M69 56h27M60 69v27" stroke="#fff" stroke-width="10"/></svg><span>Volanto</span></div>
+  <h1 id="title">Mon carnet de conduite accompagnée</h1>
+  <p>Objectif : 3 000 km avant mes 17 ans. <span class="sync" id="sync">Chargement…</span></p>
+</div></header>
+
+<div class="band road" aria-label="Progression">
+  <div class="wrap roadgrid">
+    <div class="borne" aria-live="polite"><div class="cap">AAC</div><div class="num" id="bKm">0</div><small>km parcourus</small></div>
+    <div>
+      <p class="verdict" id="verdict">Indique ta date de naissance pour calculer ton objectif.</p>
+      <p class="sub" id="proj"></p>
+      <div class="track" aria-hidden="true">
+        <div class="asph"><div class="done" id="done" style="width:0"></div></div>
+        <svg class="car" id="car" viewBox="0 0 56 36" style="left:0"><rect x="3" y="4" width="50" height="28" rx="9" fill="#d6281c"/><rect x="31" y="8" width="13" height="20" rx="4" fill="#bfe3ff"/><rect x="8" y="8" width="8" height="20" rx="3" fill="#a22016"/><rect x="0" y="6" width="6" height="6" rx="2" fill="#222"/><rect x="0" y="24" width="6" height="6" rx="2" fill="#222"/><rect x="50" y="6" width="6" height="6" rx="2" fill="#222"/><rect x="50" y="24" width="6" height="6" rx="2" fill="#222"/><rect x="52" y="13" width="3" height="10" rx="1" fill="#ffe680"/></svg>
+        <span class="post" style="left:0">0</span><span class="post" style="left:33.33%">1 000</span><span class="post" style="left:66.66%">2 000</span><span class="post end" style="left:100%">3 000 km</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="num" id="sAdv">–</div><span id="sAdvL">avance sur le programme</span></div>
+        <div class="stat"><div class="num" id="sWeek">0</div><span id="sWeekL">km cette semaine</span><div class="meter"><i id="mWeek" style="width:0"></i></div></div>
+        <div class="stat"><div class="num y" id="sTarget">–</div><span id="sTargetL">km par semaine au programme</span></div>
+        <div class="stat"><div class="num" id="sWeeks">–</div><span id="sWeeksL">semaines avant 17 ans</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="band"><div class="wrap narrow">
+  <button class="btn big cta" type="button" data-go="conduire">Conduire</button>
+  <section class="card" style="margin-top:20px">
+    <h2>Derniers trajets</h2>
+    <ul class="trips" id="recent"></ul>
+    <button class="lnk" type="button" data-go="trajets" style="margin-top:8px">Voir tous mes trajets</button>
+  </section>
+</div></div>
+</section>
+
+<section class="page hidden" id="pg-conduire" data-page="conduire">
+<div class="band"><div class="wrap narrow">
+  <h1 class="ptitle" id="entryTitle">Conduire</h1>
+  <section class="card hidden" id="resume">
+    <h2>Trajet GPS non terminé</h2>
+    <p id="resumeTxt" style="margin-top:0"></p>
+    <div class="actions"><button class="btn go" type="button" id="rGo">Reprendre le trajet</button><button class="btn" type="button" id="rEnd">Terminer et enregistrer</button><button class="btn sec" type="button" id="rDrop">Abandonner</button></div>
+  </section>
+  <div class="choice" role="group" aria-label="Mode de saisie">
+    <button type="button" id="tabGps" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><b>Lancer le GPS</b><span>la distance se calcule toute seule</span></button>
+    <button type="button" id="tabMan" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17.3V20h2.7l8-8-2.7-2.7-8 8zM19.7 7a1 1 0 0 0 0-1.4l-1.3-1.3a1 1 0 0 0-1.4 0l-1.6 1.6 2.7 2.7L19.7 7z"/></svg><b>Saisir à la main</b><span>avec le compteur de la voiture</span></button>
+  </div>
+
+  <section class="card hidden" id="gps">
+    <div class="gpsbox">
+      <div class="gpslive">
+        <div><div class="num" id="gKm">0,0</div><span>km</span></div>
+        <div><div class="num" id="gTime">0:00</div><span>durée</span></div>
+        <div><div class="num" id="gSpd">–</div><span>km/h</span></div>
+      </div>
+      <button class="btn big go" id="gStart" type="button">Démarrer le trajet</button>
+      <button class="btn big hidden" id="gStop" type="button">Terminer et enregistrer</button>
+      <p class="note" id="gInfo">Garde la page ouverte et ne verrouille pas le téléphone pendant le trajet : écran verrouillé, le GPS s'arrête. C'est l'accompagnateur ou un passager qui manipule le téléphone, jamais le conducteur.</p>
+      <div class="warn hidden" id="gWarn"></div>
+    </div>
+  </section>
+
+  <section class="card hidden" id="entry">
+    <ol class="steps" id="steps" aria-label="Étapes"></ol>
+    <h2 id="stepTitle" style="margin-bottom:4px"></h2>
+    <p class="note" id="stepHelp" style="margin:0 0 14px"></p>
+    <form id="fTrip" novalidate>
+      <div class="step" data-step="1">
+        <label>Nom du trajet <span class="opt">(facultatif)</span><input id="tName" maxlength="60" placeholder="Ex. Maison → lycée"></label>
+        <label>Date<input type="date" id="tDate" required></label>
+        <div class="row2">
+          <label>Heure de début <span class="opt">(facultatif)</span><input type="time" id="tH1"></label>
+          <label>Heure de fin <span class="opt">(facultatif)</span><input type="time" id="tH2"></label>
+        </div>
+        <div class="row2">
+          <label>Kilométrage (km)<input type="number" id="tKm" min="0.1" max="2000" step="0.1" inputmode="decimal" required></label>
+          <label>Durée (minutes) <span class="opt">(calculée avec les heures)</span><input type="number" id="tMin" min="0" max="1440" step="1" inputmode="numeric"></label>
+        </div>
+        <label>Accompagnateur <span class="opt">(facultatif)</span><input id="tWho" maxlength="40" list="whoList"><datalist id="whoList"></datalist></label>
+        <div class="warn hidden" id="s1Warn"></div>
+      </div>
+      <div class="step hidden" data-step="2"><div class="opts" data-key="trafic"></div></div>
+      <div class="step hidden" data-step="3"><div class="opts" data-key="lieux"></div></div>
+      <div class="step hidden" data-step="4"><div class="opts" data-key="lum"></div></div>
+      <div class="step hidden" data-step="5"><div class="opts" data-key="meteo"></div></div>
+      <div class="step hidden" data-step="6"><div class="opts" data-key="man"></div></div>
+      <div class="step hidden" data-step="7">
+        <div id="recap" class="recap"></div>
+        <label>Remarque <span class="opt">(facultatif)</span><textarea id="tNote" maxlength="300" placeholder="Ex. premier rond-point à deux voies, créneau réussi…"></textarea></label>
+      </div>
+      <div class="wnav">
+        <button class="btn sec" type="button" id="wPrev">Précédent</button>
+        <button class="btn" type="button" id="wNext">Suivant</button>
+        <button class="btn hidden" type="submit" id="tSave">Enregistrer le trajet</button>
+      </div>
+      <button class="lnk" type="button" id="tCancel" style="margin-top:12px">Annuler</button>
+    </form>
+  </section>
+  <div class="msg" id="tMsg" role="status"></div>
+</div></div>
+</section>
+
+<section class="page hidden" id="pg-trajets" data-page="trajets">
+<div class="band"><div class="wrap narrow">
+  <h1 class="ptitle">Mes trajets</h1>
+  <p class="note" style="margin:-8px 0 16px" id="tCount"></p>
+  <section class="card">
+    <ul class="trips" id="trips"></ul>
+    <div class="actions" style="margin-top:12px"><button class="btn sec" type="button" id="copyCsv">Copier en tableau (CSV)</button><button class="btn sec" type="button" data-pdf>Récapitulatif PDF</button></div>
+    <div class="msg" id="lMsg" role="status"></div>
+    <div class="msg" data-pdfmsg role="status"></div>
+  </section>
+</div></div>
+</section>
+
+<section class="page hidden" id="pg-objectif" data-page="objectif">
+<div class="band"><div class="wrap narrow">
+  <h1 class="ptitle">Mon objectif</h1>
+  <div class="figs" id="figs"></div>
+  <section class="card" style="margin-top:20px">
+    <h2>Semaine après semaine</h2>
+    <p class="note" style="margin:-6px 0 10px" id="wIntro"></p>
+    <div class="scroll"><table class="wt"><thead><tr><th>Semaine</th><th>Km</th><th>Écart</th><th>Cumul</th></tr></thead><tbody id="weeks"></tbody></table></div>
+    <button class="btn sec hidden" type="button" id="wAll" style="margin-top:10px">Voir toutes les semaines</button>
+  </section>
+  <section class="card" style="margin-top:20px">
+    <h2>Mes conditions de conduite</h2>
+    <p class="note" style="margin:-6px 0 12px" id="stIntro"></p>
+    <div id="stats"></div>
+  </section>
+  <section class="card" style="margin-top:20px">
+    <h2>Manœuvres travaillées</h2>
+    <div id="stMan"></div>
+  </section>
+  <section class="card" style="margin-top:20px">
+    <h2>Accompagnateurs</h2>
+    <div id="stWho"></div>
+  </section>
+  <section class="card" style="margin-top:20px">
+    <h2>Récapitulatif à imprimer</h2>
+    <p class="note" style="margin:-6px 0 12px">Un PDF avec l'avance, les semaines, les conditions, les manœuvres et tous les trajets, à montrer au moniteur.</p>
+    <button class="btn" type="button" data-pdf>Télécharger le récapitulatif (PDF)</button>
+    <div class="msg" data-pdfmsg role="status"></div>
+  </section>
+
+  <p class="note">Rappel : en conduite accompagnée, il faut au moins 1 an de conduite et 3 000 km avant de passer l'examen, possible dès 17 ans.</p>
+</div></div>
+</section>
+
+<section class="page hidden" id="pg-profil" data-page="profil">
+<div class="band"><div class="wrap narrow">
+  <h1 class="ptitle">Profil</h1>
+  <section class="card" id="setup">
+    <form id="fSetup">
+      <label>Prénom <span class="opt">(facultatif)</span><input id="pName" autocomplete="given-name" maxlength="40"></label>
+      <label>Date de naissance<input type="date" id="pBirth" required></label>
+      <h3 class="h3">Mon programme</h3>
+      <div class="row2">
+        <label>Début du programme<input type="date" id="pStart" required></label>
+        <label>Objectif (km par semaine)<input type="number" id="pWeekly" min="1" max="1000" step="1" inputmode="numeric" required></label>
+      </div>
+      <p class="note" style="margin:-4px 0 14px" id="pSuggest"></p>
+      <label>Km au compteur au début du programme <span class="opt">(comptent dans le total, pas dans l'avance)</span><input type="number" id="pStartKm" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+      <div class="row2">
+        <label>Km faits depuis le début, pas saisis dans l'appli<input type="number" id="pInit" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+        <label>ou mon avance actuelle <span class="opt">(retard : mettre −)</span><input type="number" id="pAdv" step="1" inputmode="numeric" placeholder="ex. 219 ou -43"></label>
+      </div>
+      <p class="note" style="margin:-4px 0 14px" id="pCheck"></p>
+      <div class="actions"><button class="btn" type="submit">Enregistrer</button></div>
+      <div class="msg" id="pMsg" role="status"></div>
+    </form>
+  </section>
+  <section class="card" id="acct" style="margin-top:20px">
+    <h2>Compte et données</h2>
+    <p id="acctTxt" style="margin-top:0"></p>
+    <div class="actions">
+      <button class="btn hidden" type="button" id="aIn">Se connecter avec Google</button>
+      <button class="btn sec hidden" type="button" id="aOut">Se déconnecter</button>
+      <button class="btn sec" type="button" id="aExp">Exporter mes données</button>
+      <button class="btn sec" type="button" id="aImp">Importer des données</button>
+    </div>
+    <textarea id="aBox" class="hidden" rows="5" style="margin-top:12px;font-size:13px" aria-label="Données du carnet"></textarea>
+    <div class="actions hidden" id="aImpRow"><button class="btn" type="button" id="aImpGo">Importer ces données</button></div>
+    <div class="msg" id="aMsg" role="status"></div>
+  </section>
+
+</div></div>
+</section>
+
+<div id="gate" class="gate hidden" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="gatebox">
+    <div class="glogo"><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#1f6feb"/><circle cx="60" cy="60" r="36" fill="none" stroke="#fff" stroke-width="10"/><circle cx="60" cy="60" r="9" fill="#fff"/><path d="M24 56h27M69 56h27M60 69v27" stroke="#fff" stroke-width="10"/></svg></div>
+    <h1 id="gTitle">Volanto</h1>
+    <p style="margin-top:-4px;font-weight:600;color:#fff">Le carnet de conduite accompagnée</p>
+    <p>Connecte-toi avec ton compte Google : tes trajets sont enregistrés dans ton compte et tu les retrouves sur n'importe quel téléphone.</p>
+    <button class="btn big" type="button" id="gIn">Se connecter avec Google</button>
+    <p class="msg" id="gMsg" style="color:var(--red)"></p>
+    <button class="lnk" type="button" id="gSkip">Continuer sans compte (trajets gardés sur ce téléphone seulement)</button>
+  </div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker></defs></svg>
+<nav class="tabbar" aria-label="Pages">
+  <button type="button" data-go="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 10.5V21h6v-6h6v6h6V10.5z"/></svg>Accueil</button>
+  <button type="button" data-go="trajets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h16v2H4z"/></svg>Mes trajets</button>
+  <button type="button" data-go="conduire" class="drive" id="navDrive"><span class="wheel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2.2a7.8 7.8 0 0 1 7.6 6.1h-4a3.8 3.8 0 0 0-7.2 0h-4A7.8 7.8 0 0 1 12 4.2zM4.4 12.6h3.8l2.6 2.8v4.3a7.8 7.8 0 0 1-6.4-7.1zm8.8 7.1v-4.3l2.6-2.8h3.8a7.8 7.8 0 0 1-6.4 7.1zM12 13.6a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2z"/></svg></span>Conduire</button>
+  <button type="button" data-go="objectif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18h2v-7h11l-2-4 2-4H7V3z"/></svg>Mon objectif</button>
+  <button type="button" data-go="profil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z"/></svg>Profil</button>
+</nav>
+
+<script src="config.js"></script>
+<script src="fb.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const GOAL=3000;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const hm=d=>pad(d.getHours())+":"+pad(d.getMinutes());
+const parse=s=>{const [y,m,d]=String(s).split("-").map(Number);return new Date(y,(m||1)-1,d||1)};
+const fmt=(n,dec=0)=>Number(n).toLocaleString("fr-FR",{minimumFractionDigits:dec,maximumFractionDigits:dec});
+const fkm=n=>fmt(n,n%1?1:0);
+const fdate=d=>d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const DAY=864e5;
+/* ---- pictogrammes (dessinés pour l'appli) ---- */
+const CAR=(x,y,r=0,c="#d6281c")=>`<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-4.5" y="-7" width="9" height="14" rx="2.6" fill="${c}"/><rect x="-3.2" y="-4.6" width="6.4" height="3.4" rx="1" fill="#cfe8ff"/></g>`;
+const ARW=d=>`<path d="${d}" fill="none" stroke="#1f6feb" stroke-width="2.2" stroke-dasharray="3.5 2.5" marker-end="url(#ah)"/>`;
+const SV=b=>`<svg viewBox="0 0 48 48" aria-hidden="true">${b}</svg>`;
+const ROAD=`<rect x="7" y="3" width="34" height="42" rx="4" fill="#3a3e44"/><path d="M24 5v38" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+const SUN=(x,y,r)=>`<g stroke="#f5a400" stroke-width="2.4" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180);return `<path d="M${x+c*(r+3)} ${y+s*(r+3)}L${x+c*(r+7)} ${y+s*(r+7)}"/>`}).join("")}</g><circle cx="${x}" cy="${y}" r="${r}" fill="#ffc61a"/>`;
+const CLOUD=(y=0)=>`<path d="M14 ${30+y}a7 7 0 0 1 1-14 10 10 0 0 1 19 2 6 6 0 0 1 1 12z" fill="#9aa5b1"/>`;
+const SLOTS=(a)=>[10,22,34].map(x=>`<path d="M${x} 4l${a} 18" stroke="currentColor" stroke-width="2" opacity=".55"/>`).join("");
+const IC={
+  faible:SV(ROAD+CAR(16,24)),
+  modere:SV(ROAD+CAR(16,15)+CAR(32,33,180,"#f0b400")),
+  dense:SV(ROAD+CAR(16,12)+CAR(16,34)+CAR(32,13,180,"#f0b400")+CAR(32,35,180,"#4a90d9")),
+  campagne:SV(`<path d="M2 42q14-14 26-6t18 0v8H2z" fill="#8fc46a"/><rect x="21" y="22" width="4" height="14" fill="#7a5230"/><circle cx="23" cy="17" r="10" fill="#3fa34d"/>`),
+  agglo:SV(`<rect x="6" y="18" width="12" height="26" fill="#8792a0"/><rect x="18" y="6" width="14" height="38" fill="#6b7685"/><rect x="32" y="22" width="10" height="22" fill="#9aa4b1"/>${[10,16,22,28,34].map(y=>`<rect x="21" y="${y}" width="3" height="3" fill="#ffe680"/><rect x="26" y="${y}" width="3" height="3" fill="#ffe680"/>`).join("")}`),
+  autoroute:SV(`<path d="M18 8h12l12 36H6z" fill="#3a3e44"/><path d="M24 10v32" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 3"/><rect x="30" y="2" width="16" height="10" rx="2" fill="#1f6feb"/><path d="M34 9h8M38 5v4" stroke="#fff" stroke-width="1.6"/>`),
+  jour:SV(SUN(24,24,8)),
+  nuit:SV(`<path d="M30 8a14 14 0 1 0 10 22A12 12 0 0 1 30 8z" fill="#ffc61a"/><path d="M12 10l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z" fill="#ffe680"/>`),
+  beau:SV(SUN(24,24,9)),
+  pluie:SV(CLOUD(-4)+[14,22,30].map(x=>`<path d="M${x} 32l-3 8" stroke="#1f6feb" stroke-width="2.4" stroke-linecap="round"/>`).join("")),
+  brouillard:SV([12,19,26,33,40].map((y,i)=>`<path d="M${6+i%2*4} ${y}h${36-i%2*8}" stroke="#9aa5b1" stroke-width="3" stroke-linecap="round"/>`).join("")),
+  neige:SV(CLOUD(-4)+[[14,34],[24,38],[34,34],[19,42],[29,42]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.2" fill="#8ab6e8"/>`).join("")),
+  verglas:SV(`<g stroke="#4a90d9" stroke-width="2.6" stroke-linecap="round">${[0,60,120].map(a=>`<path d="M24 24l0 -16M24 24l0 16M20 11l4 4 4-4M20 37l4-4 4 4" transform="rotate(${a} 24 24)"/>`).join("")}</g>`),
+  vent:SV(`<g fill="none" stroke="#7b8794" stroke-width="3" stroke-linecap="round"><path d="M6 18h22a5 5 0 1 0-5-5"/><path d="M6 26h32a5 5 0 1 1-5 5"/><path d="M6 34h14"/></g>`),
+  ma_ligne:SV(CAR(24,14)+ARW("M24 24V42")),
+  ma_courbe:SV(CAR(16,12)+ARW("M16 22q0 16 18 18")),
+  demitour:SV(CAR(14,38)+ARW("M14 28V18q0-10 10-10t10 10v18")),
+  epi_av:SV(SLOTS(8)+CAR(28,36,-25)+ARW("M24 26l-4-10")),
+  epi_ar:SV(SLOTS(8)+CAR(28,36,155)+ARW("M24 26l-4-10")),
+  bataille_av:SV([10,22,34,46].map(x=>`<path d="M${x-4} 4v18" stroke="currentColor" stroke-width="2" opacity=".55"/>`).join("")+CAR(24,38)+ARW("M24 28V14")),
+  bataille_ar:SV([10,22,34,46].map(x=>`<path d="M${x-4} 4v18" stroke="currentColor" stroke-width="2" opacity=".55"/>`).join("")+CAR(24,38,180)+ARW("M24 28V14")),
+  creneau_d:SV(`<path d="M44 2v44" stroke="currentColor" stroke-width="2" opacity=".55"/>`+CAR(37,9,0,"#9aa4b1")+CAR(37,41,0,"#9aa4b1")+CAR(20,14)+ARW("M20 24q0 6 8 8t9 6")),
+  creneau_g:SV(`<path d="M4 2v44" stroke="currentColor" stroke-width="2" opacity=".55"/>`+CAR(11,9,0,"#9aa4b1")+CAR(11,41,0,"#9aa4b1")+CAR(28,14)+ARW("M28 24q0 6-8 8t-9 6")),
+  arret:SV(`<path d="M8 8h32" stroke="currentColor" stroke-width="4"/><path d="M20 14h8" stroke="#1f6feb" stroke-width="2"/>`+CAR(24,30)+ARW("M24 44V40")),
+};
+const OPT={
+  trafic:{t:"État du trafic",h:"Comment était la circulation ?",single:1,items:[["faible","Faible"],["modere","Modéré"],["dense","Dense"]]},
+  lieux:{t:"Lieux",h:"Où as-tu roulé ? Plusieurs choix possibles.",items:[["campagne","Rase campagne"],["agglo","Agglomération"],["autoroute","Autoroute et voies rapides"]]},
+  lum:{t:"Luminosité",h:"De jour, de nuit, ou les deux ?",items:[["jour","Jour"],["nuit","Nuit"]]},
+  meteo:{t:"Météo",h:"Quel temps faisait-il ?",items:[["beau","Beau temps"],["pluie","Pluie"],["brouillard","Brouillard"],["neige","Neige"],["verglas","Verglas"],["vent","Vent fort"]]},
+  man:{t:"Manœuvres",h:"Entraîne-toi à réaliser ces manœuvres pendant tes trajets. Coche celles que tu as faites.",items:[["ma_ligne","Marche arrière en ligne droite"],["ma_courbe","Marche arrière en courbe"],["demitour","Demi-tour"],["epi_av","Rangement en épi avant"],["epi_ar","Rangement en épi arrière"],["bataille_av","Rangement en bataille avant"],["bataille_ar","Rangement en bataille arrière"],["creneau_d","Créneau à droite"],["creneau_g","Créneau à gauche"],["arret","Arrêt de précision"]]},
+};
+const KEYS=["trafic","lieux","lum","meteo","man"];
+const LABEL={};KEYS.forEach(k=>OPT[k].items.forEach(([v,l])=>LABEL[v]=l));
+const LEG={Jour:["lum","jour"],Nuit:["lum","nuit"],Pluie:["meteo","pluie"],Ville:["lieux","agglo"],Campagne:["lieux","campagne"],Autoroute:["lieux","autoroute"],Embouteillages:["trafic","dense"],"Neige / verglas":["meteo","neige"]};
+/* trajet lu depuis la sauvegarde : champs connus seulement, anciennes « conditions » converties */
+function norm(t){
+  const o={id:String(t.id),date:String(t.date),km:Number(t.km),min:Number(t.min)||0,name:String(t.name||""),h1:/^\d\d:\d\d$/.test(t.h1)?t.h1:"",h2:/^\d\d:\d\d$/.test(t.h2)?t.h2:"",
+    who:String(t.who||""),note:String(t.note||""),mode:["gps","manuel","report"].includes(t.mode)?t.mode:"manuel",ts:Number(t.ts)||0};
+  KEYS.forEach(k=>{const ok=OPT[k].items.map(i=>i[0]);
+    o[k]=k==="trafic"?(ok.includes(t.trafic)?t.trafic:""):(Array.isArray(t[k])?t[k].filter(v=>ok.includes(v)):[])});
+  (Array.isArray(t.cond)?t.cond:[]).forEach(c=>{const m=LEG[c];if(!m)return;if(m[0]==="trafic"){if(!o.trafic)o.trafic=m[1]}else if(!o[m[0]].includes(m[1]))o[m[0]].push(m[1])});
+  return o;
+}
+const tagsOf=t=>[t.trafic?"Trafic "+LABEL[t.trafic].toLowerCase():"",...t.lieux.map(v=>LABEL[v]),...t.lum.map(v=>LABEL[v]),...t.meteo.map(v=>LABEL[v])].filter(Boolean);
+
+let trips=[],profil=null,db=null,readOnly=false,editing=null;
+const LS="aac-carnet-v1";let cacheKey=LS;
+function loadCache(){trips=[];profil=null;try{const c=JSON.parse(localStorage.getItem(cacheKey)||"null");if(c){trips=(c.trips||[]).filter(t=>t&&t.id&&t.date&&Number(t.km)>0).map(norm);profil=c.profil||null}}catch(e){}}
+loadCache();
+const cache=()=>{try{localStorage.setItem(cacheKey,JSON.stringify({trips,profil}))}catch(e){}};
+/* ---- calculs ---- */
+const sumKm=(a,b)=>trips.filter(t=>{const d=parse(t.date);return (!a||d>=a)&&(!b||d<b)}).reduce((s,t)=>s+(Number(t.km)||0),0);
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const sign=n=>(n>0?"+":n<0?"−":"")+fmt(Math.abs(Math.round(n)));
+/* programme : semaines de 7 jours à partir de la date de début ; l'avance se cumule semaine après semaine */
+function prog(p,today){
+  if(!p?.start||!(Number(p.weekly)>0))return null;
+  const start=parse(p.start),weekly=Number(p.weekly),init=Number(p.initKm)||0;
+  const idx=Math.max(0,Math.floor((today-start)/(7*DAY)));
+  const ws=i=>addDays(start,7*i);
+  const advDone=init+sumKm(null,ws(idx))-idx*weekly;
+  return {start,weekly,init,idx,ws,advDone,notYet:today<start};
+}
+function calc(){
+  const today=new Date();today.setHours(0,0,0,0);
+  const init=(Number(profil?.initKm)||0)+(Number(profil?.startKm)||0);
+  const total=init+sumKm();
+  const P=prog(profil,today);
+  const wkStart=P&&!P.notYet?P.ws(P.idx):monday(today);
+  const weekKm=sumKm(wkStart,addDays(wkStart,7));
+  let d17=null,weeksLeft=null,need=null;
+  if(profil?.birth){
+    const b=parse(profil.birth);d17=new Date(b.getFullYear()+17,b.getMonth(),b.getDate());
+    weeksLeft=Math.max(0,(d17-wkStart)/(7*DAY));
+    const remB=Math.max(0,GOAL-(total-weekKm));
+    need=weeksLeft>0?remB/Math.max(1,weeksLeft):remB;
+  }
+  const first=trips.length?trips.map(t=>parse(t.date)).reduce((a,b)=>a<b?a:b):null;
+  const span=first?Math.max(1,(today-first)/(7*DAY)+1/7):0;
+  const pace=first?(total-init)/span:0;
+  return {today,total,weekKm,wkStart,d17,weeksLeft,need,pace,P,left:Math.max(0,GOAL-total)};
+}
+
+/* ---- rendu ---- */
+let showAllWeeks=false;
+function render(){
+  const c=calc(),P=c.P;
+  $("title").textContent=profil?.name?`Le carnet de conduite ${/^[aeiouyhâéèêîôûAEIOUYHÉÈÊÎÔ]/.test(profil.name)?"d’":"de "}${profil.name}`:"Mon carnet de conduite accompagnée";
+  $("bKm").textContent=fmt(Math.floor(c.total));
+  const pct=Math.min(100,c.total/GOAL*100);
+  $("done").style.width=pct+"%";$("car").style.left=`clamp(28px,${pct}%,calc(100% - 28px))`;
+  $("sWeek").textContent=fmt(c.weekKm,c.weekKm%1?1:0);
+  const wk=P?P.weekly:(c.need?Math.ceil(c.need):0);
+  $("sTarget").textContent=wk?fmt(wk):"–";
+  $("sTargetL").textContent=P?"km par semaine au programme":"km par semaine nécessaires";
+  $("mWeek").style.width=(wk?Math.min(100,c.weekKm/wk*100):0)+"%";
+  $("sWeekL").textContent=P&&!P.notYet?`km cette semaine (semaine ${P.idx+1})`:"km cette semaine";
+  if(c.d17){$("sWeeks").textContent=c.weeksLeft>0?fmt(Math.floor(c.weeksLeft)):"0";
+    $("sWeeksL").textContent=`semaines avant tes 17 ans (${c.d17.toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"})})`}
+  else $("sWeeks").textContent="–";
+  const sAdv=$("sAdv");sAdv.classList.remove("pos","neg");
+  if(P&&!P.notYet){sAdv.textContent=sign(P.advDone)+" km";sAdv.classList.add(P.advDone>=0?"pos":"neg");
+    $("sAdvL").textContent=(P.advDone>=0?"d'avance":"de retard")+(P.idx?` à la fin de la semaine ${P.idx}`:" au départ")}
+  else{sAdv.textContent="–";$("sAdvL").textContent="avance sur le programme"}
+  const needTxt=c.d17&&c.weeksLeft>0&&c.left>0?` Pour finir avant tes 17 ans, il faut en moyenne ${fmt(Math.ceil(c.need))} km par semaine à partir de maintenant (il reste ${fmt(Math.ceil(c.left))} km).`:"";
+  if(c.total>=GOAL){
+    $("verdict").innerHTML=`Objectif atteint : <b>${fmt(Math.floor(c.total))} km</b>. Bravo !`;
+    $("proj").textContent="Tu as fait les 3 000 km nécessaires. Vérifie aussi que tu as au moins 1 an de conduite accompagnée.";
+  }else if(!profil?.birth||!P){
+    $("verdict").textContent="Indique ta date de naissance et ton programme pour suivre ton avance.";$("proj").textContent=needTxt.trim();
+  }else if(P.notYet){
+    $("verdict").innerHTML=`Le programme commence le <b>${esc(fdate(P.start))}</b>.`;$("proj").textContent=needTxt.trim();
+  }else{
+    const live=P.advDone+c.weekKm-P.weekly, toGo=Math.max(0,P.weekly-P.advDone-c.weekKm);
+    $("verdict").innerHTML=P.advDone>=0?`Tu as <b>${fmt(Math.round(P.advDone))} km d'avance</b> sur ton programme.`:`Tu as <b>${fmt(Math.round(-P.advDone))} km de retard</b> sur ton programme.`;
+    $("proj").textContent=(toGo>0?`Cette semaine : ${fmt(c.weekKm,0)} km sur ${fmt(P.weekly)}. Encore ${fmt(Math.ceil(toGo))} km pour ${P.advDone<0?"rattraper ton retard":"rester dans les temps"}.`
+      :`Cette semaine : ${fmt(c.weekKm,0)} km sur ${fmt(P.weekly)}. Si tu t'arrêtes là, tu finis la semaine à ${sign(live)} km.`)+needTxt;
+  }
+  /* semaines */
+  const rows=[];
+  if(P&&!P.notYet){
+    const iu=profil.initUntil?parse(profil.initUntil):P.start;
+    const k0=Math.max(0,Math.min(P.idx,Math.round((iu-P.start)/(7*DAY))));
+    let cum=0;
+    if(k0>0){const km=P.init+sumKm(null,P.ws(k0)),d=km-k0*P.weekly;cum=d;rows.push({lab:`Semaines 1 à ${k0}`,sub:"avant l'appli",km,d,cum,rep:1})}
+    else cum=P.init+sumKm(null,P.start);
+    if(k0===0&&cum)rows.push({lab:"Report",sub:"km déjà faits",km:cum,d:cum,cum,rep:1});
+    for(let i=k0;i<=P.idx;i++){const km=sumKm(P.ws(i),P.ws(i+1)),cur=i===P.idx,d=km-P.weekly;
+      if(!cur)cum+=d;const cd=c.d17?Math.floor((c.d17-P.ws(i))/(7*DAY)):0;rows.push({lab:`Semaine ${i+1}`+(cd>0?` · S-${cd}`:""),sub:(cur?"en cours · ":"")+"du "+P.ws(i).toLocaleDateString("fr-FR",{day:"numeric",month:"short"}),km,d:cur?null:d,cum:cur?cum+km-P.weekly:cum,cur})}
+    $("wIntro").textContent=`Objectif : ${fmt(P.weekly)} km par semaine depuis le ${fdate(P.start)}.${profil.startKm?` Les ${fmt(profil.startKm)} km du compteur au départ ne comptent pas dans l'avance.`:""} Le cumul additionne l'avance ou le retard de chaque semaine.`;
+  }else $("wIntro").textContent="Renseigne ton programme (page Profil) pour voir ton avance semaine par semaine.";
+  const shown=rows.slice().reverse();const lim=showAllWeeks?shown:shown.slice(0,8);
+  $("wAll").classList.toggle("hidden",shown.length<=8||showAllWeeks);
+  const sp=n=>n==null?"–":`<span class="${n>=0?"pos":"neg"}">${sign(n)}</span>`;
+  $("weeks").innerHTML=lim.map(r=>`<tr class="${r.cur?"cur":""} ${r.rep?"rep":""}"><td>${esc(r.lab)}<small>${esc(r.sub)}</small></td><td>${fmt(r.km,r.km%1?1:0)}</td><td>${r.rep?"":sp(r.d)}</td><td>${sp(r.cum)}${r.cur?"<small>si tu t'arrêtes là</small>":""}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">Pas encore de semaine à afficher.</td></tr>`;
+  /* trajets */
+  const list=[...trips].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+  const li=(t,ops)=>{const h=Math.floor(t.min/60),m=t.min%60;
+    return `<li class="trip"><div><div class="t">${t.name?esc(t.name)+" · ":""}${esc(parse(t.date).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}))}${t.mode==="gps"?' <span class="tag">GPS</span>':""}</div>
+    <div class="d">${[t.mode==="report"?"Total de la semaine (repris des notes)":"",t.h1&&t.h2?`${t.h1} – ${t.h2}`:"",t.min?(h?h+" h "+pad(m):m+" min"):"",t.who?"avec "+esc(t.who):""].filter(Boolean).join(" · ")}</div>
+    <div>${tagsOf(t).map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>${t.man.length?`<div class="d">Manœuvres : ${t.man.map(v=>esc(LABEL[v])).join(", ")}</div>`:""}${t.note?`<div class="d">${esc(t.note)}</div>`:""}</div>
+    <div class="k">${fmt(t.km,t.km%1?1:0)} km</div>${readOnly||!ops?"":`<div class="ops"><button data-ed="${esc(t.id)}">Modifier</button><button class="del" data-del="${esc(t.id)}">Supprimer</button></div>`}</li>`};
+  const none=`<li class="empty">Aucun trajet pour l'instant. Appuie sur « Conduire » pour ajouter le premier.</li>`;
+  $("trips").innerHTML=list.length?list.map(t=>li(t,1)).join(""):none;
+  $("recent").innerHTML=list.length?list.slice(0,3).map(t=>li(t,0)).join(""):none;
+  $("tCount").textContent=list.length?`${list.length} trajet${list.length>1?"s":""} · ${fmt(sumKm(),0)} km enregistrés dans l'appli`:"";
+  /* objectif */
+  const F=[];
+  if(P&&!P.notYet)F.push({n:sign(P.advDone)+" km",c:P.advDone>=0?"pos":"neg",l:(P.advDone>=0?"d'avance":"de retard")+(P.idx?` à la fin de la semaine ${P.idx}`:" au départ"),w:1});
+  if(P)F.push({n:fmt(P.weekly),l:"km par semaine au programme"});
+  if(c.need!=null&&c.left>0)F.push({n:fmt(Math.ceil(c.need)),l:"km par semaine nécessaires pour finir avant 17 ans"});
+  F.push({n:fmt(Math.ceil(c.left)),l:"km restants avant 3 000"});
+  if(c.d17)F.push({n:fmt(Math.max(0,Math.floor(c.weeksLeft))),l:`semaines avant les 17 ans (${fdate(c.d17)})`});
+  if(c.pace>0&&c.left>0){const eta=new Date(c.today.getTime()+c.left/c.pace*7*DAY);F.push({n:fmt(c.pace),l:`km par semaine en moyenne : 3 000 km atteints vers le ${fdate(eta)}${c.d17?(eta<=c.d17?", avant les 17 ans":", après les 17 ans"):""}`,w:1})}
+  $("figs").innerHTML=F.map(f=>`<div class="fig2 ${f.w?"wide":""}"><div class="num ${f.c||""}">${esc(f.n)}</div><span>${esc(f.l)}</span></div>`).join("");
+  const whos=[...new Set(trips.map(t=>t.who).filter(Boolean))];
+  $("whoList").innerHTML=whos.map(w=>`<option value="${esc(w)}">`).join("");
+  $("fTrip").querySelectorAll("input,textarea,button").forEach(el=>el.disabled=readOnly);
+  renderStats();
+}
+
+/* ---- stockage ---- */
+async function saveTrip(t){
+  const i=trips.findIndex(x=>x.id===t.id);if(i>=0)trips[i]=t;else trips.push(t);cache();render();
+  if(db){try{await db.collection("trajets").doc(t.id).set(t)}catch(e){fail(e)}}
+}
+async function delTrip(id){
+  trips=trips.filter(t=>t.id!==id);cache();render();
+  if(db){try{await db.collection("trajets").doc(id).delete()}catch(e){fail(e)}}
+}
+async function saveProfil(p){
+  profil=p;cache();render();
+  if(db){try{await db.doc("config/profil").set(p)}catch(e){fail(e)}}
+}
+function fail(e){
+  if(e?.code==="invalid_argument"){readOnly=true;$("sync").textContent="Lecture seule : tu peux consulter le carnet mais pas le modifier.";render()}
+  else $("sync").textContent="Enregistrement impossible pour le moment, réessaie dans un instant.";
+}
+
+/* ---- saisie d'un trajet en 7 étapes ---- */
+const STEPS=[{t:"Ton trajet",h:"Renseigne tout ce qu'on doit savoir sur ton trajet."},...KEYS.map(k=>({t:OPT[k].t,h:OPT[k].h})),{t:"Récapitulatif",h:"Vérifie, ajoute une remarque si tu veux, puis enregistre."}];
+let step=1,sel={},fromGps=false;
+const blankSel=()=>({trafic:"",lieux:new Set(),lum:new Set(),meteo:new Set(),man:new Set()});
+function renderOpts(){document.querySelectorAll(".opts").forEach(box=>{const k=box.dataset.key;
+  box.innerHTML=OPT[k].items.map(([v,l])=>{const on=k==="trafic"?sel.trafic===v:sel[k].has(v);return `<button type="button" class="tile" data-k="${k}" data-v="${v}" aria-pressed="${on}">${IC[v]}<span>${esc(l)}</span></button>`}).join("")})}
+function step1ok(){const km=parseFloat(String($("tKm").value).replace(",","."));
+  const bad=!$("tDate").value?"Indique la date du trajet.":!(km>0)?"Indique le kilométrage du trajet.":"";
+  $("s1Warn").textContent=bad;$("s1Warn").classList.toggle("hidden",!bad);return !bad}
+function showStep(n){
+  if(n>1&&!step1ok()){n=1}
+  step=n;
+  document.querySelectorAll(".step").forEach(el=>el.classList.toggle("hidden",Number(el.dataset.step)!==n));
+  $("stepTitle").textContent=(editing&&n===1?"Modifier le trajet · ":"")+STEPS[n-1].t;$("stepHelp").textContent=STEPS[n-1].h;
+  const ok1=!!$("tDate").value&&parseFloat(String($("tKm").value).replace(",","."))>0;
+  $("steps").innerHTML=STEPS.map((s,i)=>`<li><button type="button" data-step="${i+1}" ${i+1===n?'aria-current="step"':""} class="${i+1<n?"past":""}" ${i>0&&!ok1?"disabled":""} aria-label="Étape ${i+1} : ${esc(s.t)}">${i+1}</button></li>`).join("");
+  $("wPrev").style.visibility=n>1?"visible":"hidden";
+  $("wNext").classList.toggle("hidden",n===7);$("tSave").classList.toggle("hidden",n!==7);
+  $("tSave").textContent=editing?"Enregistrer les modifications":"Enregistrer le trajet";
+  if(n===7)renderRecap();
+  $("entry").scrollIntoView({block:"start"});
+}
+function renderRecap(){
+  const km=parseFloat(String($("tKm").value).replace(",","."))||0,min=Number($("tMin").value)||0;
+  const d=$("tDate").value?parse($("tDate").value).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}):"";
+  const tags=tagsOf({trafic:sel.trafic,lieux:[...sel.lieux],lum:[...sel.lum],meteo:[...sel.meteo]});
+  $("recap").innerHTML=`<b>${esc(fkm(km))} km</b><div>${esc($("tName").value.trim()||"Trajet")} · ${esc(d)}</div>
+   <div class="d">${[$("tH1").value&&$("tH2").value?`de ${$("tH1").value} à ${$("tH2").value}`:"",min?dur(min):"",$("tWho").value.trim()?"avec "+esc($("tWho").value.trim()):""].filter(Boolean).join(" · ")}</div>
+   <div style="margin-top:6px">${tags.map(x=>`<span class="tag">${esc(x)}</span>`).join("")||'<span class="d">Aucune condition cochée</span>'}</div>
+   <div class="d" style="margin-top:4px">${sel.man.size?"Manœuvres : "+[...sel.man].map(v=>esc(LABEL[v])).join(", "):"Aucune manœuvre cochée"}</div>`;
+}
+const dur=min=>{const h=Math.floor(min/60),m=min%60;return h?h+" h "+pad(m):m+" min"};
+function calcDur(){const a=$("tH1").value,b=$("tH2").value;if(!a||!b)return;const [h1,m1]=a.split(":").map(Number),[h2,m2]=b.split(":").map(Number);let d=(h2*60+m2)-(h1*60+m1);if(d<0)d+=1440;$("tMin").value=d}
+function resetForm(){
+  editing=null;fromGps=false;sel=blankSel();$("fTrip").reset();$("tDate").value=ymd(new Date());
+  const last=[...trips].sort((a,b)=>(b.ts||0)-(a.ts||0))[0];if(last?.who)$("tWho").value=last.who;
+  $("entryTitle").textContent="Conduire";renderOpts();
+}
+function openWizard(){$("entry").classList.remove("hidden");showStep(1)}
+function fillForm(t){
+  editing=t;sel={trafic:t.trafic,lieux:new Set(t.lieux),lum:new Set(t.lum),meteo:new Set(t.meteo),man:new Set(t.man)};
+  $("tName").value=t.name;$("tDate").value=t.date;$("tH1").value=t.h1;$("tH2").value=t.h2;$("tKm").value=t.km;$("tMin").value=t.min||"";$("tWho").value=t.who;$("tNote").value=t.note;
+  $("entryTitle").textContent="Modifier le trajet";renderOpts();
+}
+$("fTrip").addEventListener("click",e=>{
+  const o=e.target.closest(".tile");
+  if(o){const k=o.dataset.k,v=o.dataset.v;
+    if(k==="trafic"){sel.trafic=sel.trafic===v?"":v;renderOpts()}
+    else{sel[k].has(v)?sel[k].delete(v):sel[k].add(v);o.setAttribute("aria-pressed",sel[k].has(v))}}
+});
+$("steps").addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(b&&!b.disabled)showStep(Number(b.dataset.step))});
+$("wNext").onclick=()=>{if(step===1&&!step1ok())return;showStep(Math.min(7,step+1))};
+$("wPrev").onclick=()=>showStep(Math.max(1,step-1));
+$("tH1").addEventListener("change",calcDur);$("tH2").addEventListener("change",calcDur);
+$("tKm").addEventListener("input",()=>{if(step===1&&!$("s1Warn").classList.contains("hidden"))step1ok()});
+$("fTrip").addEventListener("submit",e=>{
+  e.preventDefault();if(step!==7){$("wNext").click();return}
+  if(!step1ok()){showStep(1);return}
+  const km=Math.round(parseFloat(String($("tKm").value).replace(",","."))*10)/10,min=Math.max(0,Math.round(Number($("tMin").value)||0));
+  const t={id:editing?.id||("t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),date:$("tDate").value,name:$("tName").value.trim(),h1:$("tH1").value,h2:$("tH2").value,km,min,
+    who:$("tWho").value.trim(),note:$("tNote").value.trim(),trafic:sel.trafic,lieux:[...sel.lieux],lum:[...sel.lum],meteo:[...sel.meteo],man:[...sel.man],
+    mode:editing?.mode||(fromGps?"gps":"manuel"),ts:editing?.ts||Date.now()};
+  const was=!!editing;
+  saveTrip(t);resetForm();setMode(null);
+  $("tMsg").textContent=was?"Trajet modifié.":`Trajet de ${fkm(km)} km ajouté.`;setTimeout(()=>$("tMsg").textContent="",5000);
+  window.scrollTo(0,0);
+});
+$("tCancel").onclick=()=>{resetForm();setMode(null)};
+$("trips").addEventListener("click",e=>{
+  const ed=e.target.closest("[data-ed]"),del=e.target.closest("[data-del]");
+  if(ed){const t=trips.find(x=>x.id===ed.dataset.ed);if(!t)return;resetForm();fillForm(t);go("conduire");setMode("man")}
+  if(del){if(del.classList.contains("arm")){delTrip(del.dataset.del)}else{del.classList.add("arm");del.textContent="Confirmer ?";setTimeout(()=>{if(del.isConnected){del.classList.remove("arm");del.textContent="Supprimer"}},3500)}}
+});
+$("wAll").onclick=()=>{showAllWeeks=true;render()};
+$("copyCsv").onclick=async()=>{
+  const q=s=>String(s).replace(/[;\n]/g," ");
+  const lines=["Date;Trajet;Début;Fin;Km;Durée (min);Accompagnateur;Trafic;Lieux;Luminosité;Météo;Manœuvres;Mode;Remarque",...[...trips].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,q(t.name),t.h1,t.h2,String(t.km).replace(".",","),t.min,q(t.who),t.trafic?LABEL[t.trafic]:"",t.lieux.map(v=>LABEL[v]).join(", "),t.lum.map(v=>LABEL[v]).join(", "),t.meteo.map(v=>LABEL[v]).join(", "),t.man.map(v=>LABEL[v]).join(", "),t.mode,q(t.note)].join(";"))];
+  try{await navigator.clipboard.writeText(lines.join("\n"));$("lMsg").textContent="Copié ! Colle-le dans un tableur."}catch(e){$("lMsg").textContent="La copie n'est pas autorisée ici."}
+  setTimeout(()=>$("lMsg").textContent="",4000);
+};
+/* ---- profil ---- */
+function formP(){return {name:$("pName").value.trim(),birth:$("pBirth").value,start:$("pStart").value,weekly:Math.round(Number($("pWeekly").value))||0,startKm:Math.max(0,Math.round(Number($("pStartKm").value)||0)),initKm:Math.max(0,Math.round(Number($("pInit").value)||0))}}
+function suggestion(birth,start){if(!birth||!start)return 0;const b=parse(birth),d17=new Date(b.getFullYear()+17,b.getMonth(),b.getDate());const w=(d17-parse(start))/(7*DAY);return w>0?Math.ceil(GOAL/w):0}
+function setupHelp(){
+  const f=formP(),today=new Date();today.setHours(0,0,0,0);
+  const sug=suggestion(f.birth,f.start);
+  $("pSuggest").innerHTML=sug?`Pour faire 3 000 km avant 17 ans à partir de cette date : ${fmt(sug)} km par semaine. <button type="button" class="lnk" id="pUse">Utiliser ${fmt(sug)}</button>`:"Le nombre de km par semaine que tu t'es fixé.";
+  const P=prog(f,today);
+  $("pCheck").textContent=P?(P.notYet?"Le programme n'a pas encore commencé.":P.idx?`Avec ces chiffres : ${P.advDone>=0?sign(P.advDone)+" km d'avance":fmt(Math.round(-P.advDone))+" km de retard"} à la fin de la semaine ${P.idx} (la semaine ${P.idx+1} est en cours).`:"Tu es dans la semaine 1 du programme."):"";
+}
+$("fSetup").addEventListener("input",e=>{
+  if(e.target.id==="pAdv"){const f=formP(),today=new Date();today.setHours(0,0,0,0);const P=prog({...f,initKm:0},today);const v=$("pAdv").value;
+    if(P&&v!==""&&!isNaN(Number(v)))$("pInit").value=Math.max(0,Math.round(Number(v)-P.advDone));}
+  else if(e.target.id==="pInit")$("pAdv").value="";
+  setupHelp();
+});
+$("fSetup").addEventListener("click",e=>{if(e.target.id==="pUse"){$("pWeekly").value=suggestion($("pBirth").value,$("pStart").value);setupHelp()}});
+function fillSetup(){
+  $("pName").value=profil?.name||"";$("pBirth").value=profil?.birth||"";
+  $("pStart").value=profil?.start||ymd(monday(new Date()));$("pWeekly").value=profil?.weekly||suggestion(profil?.birth,$("pStart").value)||"";
+  $("pInit").value=profil?.initKm||"";$("pStartKm").value=profil?.startKm||"";$("pAdv").value="";setupHelp()}
+$("fSetup").addEventListener("submit",e=>{e.preventDefault();const f=formP();if(!f.birth||!f.start||!(f.weekly>0))return;
+  const today=new Date();today.setHours(0,0,0,0);const P=prog(f,today);
+  const keep=profil?.initUntil&&profil.initKm===f.initKm&&profil.start===f.start;
+  f.initUntil=keep?profil.initUntil:ymd(P&&!P.notYet?P.ws(P.idx):parse(f.start));
+  saveProfil(f);$("pMsg").textContent="Profil enregistré.";setTimeout(()=>{$("pMsg").textContent="";go("accueil")},900)});
+
+/* ---- GPS ---- */
+let watch=null,pts=0,dist=0,lastP=null,lastT=0,t0=0,tick=null,wake=null;
+const GL="aac-gps-live";
+const saveLive=()=>{try{localStorage.setItem(GL,JSON.stringify({t0,dist,lastP,lastT,pts}))}catch(e){}};
+const clearLive=()=>{try{localStorage.removeItem(GL)}catch(e){}};
+function setMode(m){$("tabMan").setAttribute("aria-pressed",m==="man");$("tabGps").setAttribute("aria-pressed",m==="gps");$("gps").classList.toggle("hidden",m!=="gps");
+  if(m==="man"){$("entry").classList.remove("hidden");showStep(1)}else if(!(m==="gps"&&fromGps&&watch==null))$("entry").classList.add("hidden")}
+$("tabMan").onclick=()=>{if(watch!=null){setMode("gps");return}if(!editing&&!fromGps)resetForm();fromGps=false;setMode("man")};
+$("tabGps").onclick=()=>{if(editing)resetForm();setMode("gps")};
+const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lon-a.lon);const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function gpsWarn(txt){$("gWarn").textContent=txt;$("gWarn").classList.remove("hidden")}
+function liveTime(){const s=Math.floor((Date.now()-t0)/1000);$("gTime").textContent=Math.floor(s/3600)?`${Math.floor(s/3600)}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`:`${Math.floor(s/60)}:${pad(s%60)}`}
+async function startWatch(resume){
+  $("gWarn").classList.add("hidden");$("resume").classList.add("hidden");
+  if(!("geolocation" in navigator)){gpsWarn("Ce navigateur ne donne pas accès au GPS. Utilise la saisie à la main avec le compteur de la voiture.");return}
+  if(!resume){dist=0;lastP=null;lastT=0;pts=0;t0=Date.now()}
+  fromGps=false;$("entry").classList.add("hidden");
+  $("gKm").textContent=fmt(dist,1);$("gSpd").textContent="–";
+  $("gStart").classList.add("hidden");$("gStop").classList.remove("hidden");$("navDrive").classList.add("live");
+  clearInterval(tick);tick=setInterval(liveTime,1000);liveTime();saveLive();
+  try{wake=await navigator.wakeLock?.request("screen")}catch(e){}
+  watch=navigator.geolocation.watchPosition(p=>{
+    const c=p.coords;pts++;
+    if(c.speed!=null&&c.speed>=0)$("gSpd").textContent=fmt(c.speed*3.6);
+    if(c.accuracy>35)return;
+    const q={lat:c.latitude,lon:c.longitude};
+    if(lastP){const d=hav(lastP,q);if(d*1000<Math.max(8,c.accuracy*.6))return;const h=Math.max(1,p.timestamp-lastT)/36e5;if(d/h<180)dist+=d}
+    lastP=q;lastT=p.timestamp;$("gKm").textContent=fmt(dist,1);saveLive();
+  },err=>{
+    if(err.code===1){stopGps(false);clearLive();gpsWarn("Le GPS est bloqué sur cette page : le navigateur ou l'appli Claude n'autorise pas la localisation ici. Note le compteur kilométrique au départ et à l'arrivée et utilise « Saisir à la main ».")}
+    else gpsWarn("Signal GPS faible… le calcul reprend dès que la position revient.");
+  },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+$("gStart").onclick=()=>startWatch(false);
+function fillFromGps(end){
+  resetForm();fromGps=true;const s=new Date(t0);
+  $("tDate").value=ymd(s);$("tH1").value=hm(s);$("tH2").value=hm(end);
+  $("tKm").value=Math.max(.1,Math.round(dist*10)/10);$("tMin").value=Math.max(1,Math.round((end-s)/60000));
+  $("entry").classList.remove("hidden");showStep(1);
+  $("tMsg").textContent=pts?"Vérifie le kilométrage (corrige-le avec le compteur si besoin), puis complète les étapes.":"Aucune position reçue : corrige le kilométrage avec le compteur.";
+}
+function stopGps(fill){
+  if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;clearInterval(tick);try{wake?.release()}catch(e){}wake=null;
+  $("gStop").classList.add("hidden");$("gStart").classList.remove("hidden");$("navDrive").classList.remove("live");
+  if(fill){clearLive();fillFromGps(new Date())}
+}
+$("gStop").onclick=()=>stopGps(true);
+/* l'écran ne doit pas se mettre en veille pendant un trajet : le navigateur relâche le verrou quand la page est cachée, on le reprend au retour */
+document.addEventListener("visibilitychange",async()=>{if(watch!=null&&document.visibilityState==="visible"){try{wake=await navigator.wakeLock?.request("screen")}catch(e){}}});
+window.addEventListener("beforeunload",e=>{if(watch!=null){e.preventDefault();e.returnValue=""}});
+/* trajet GPS resté ouvert (page fermée, téléphone redémarré…) */
+function checkLive(){
+  let L=null;try{L=JSON.parse(localStorage.getItem(GL)||"null")}catch(e){}
+  if(!L||!(L.t0>0)||Date.now()-L.t0>36*3600e3){clearLive();return false}
+  t0=L.t0;dist=Number(L.dist)||0;lastP=L.lastP||null;lastT=Number(L.lastT)||0;pts=Number(L.pts)||0;
+  const s=new Date(t0);
+  $("resumeTxt").textContent=`Un trajet commencé ${ymd(s)===ymd(new Date())?"aujourd'hui":"le "+s.toLocaleDateString("fr-FR",{day:"numeric",month:"long"})} à ${hm(s)} n'a pas été terminé (${fmt(dist,1)} km enregistrés). Tu peux le reprendre là où il s'est arrêté, ou le terminer maintenant.`;
+  $("resume").classList.remove("hidden");return true;
+}
+$("rGo").onclick=()=>{setMode("gps");startWatch(true)};
+$("rEnd").onclick=()=>{$("resume").classList.add("hidden");const end=lastT?new Date(lastT):new Date();clearLive();setMode(null);fillFromGps(end)};
+$("rDrop").onclick=()=>{clearLive();$("resume").classList.add("hidden")};
+/* ---- pages ---- */
+const PAGES=["accueil","conduire","trajets","objectif","profil"];
+function go(pg,push=true){if(!PAGES.includes(pg))pg="accueil";
+  document.querySelectorAll(".page").forEach(el=>el.classList.toggle("hidden",el.dataset.page!==pg));
+  document.querySelectorAll(".tabbar [data-go]").forEach(b=>b.dataset.go===pg?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  if(push&&location.hash!=="#"+pg){try{location.hash=pg}catch(e){}}
+  window.scrollTo(0,0)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go)});
+window.addEventListener("hashchange",()=>go(location.hash.slice(1),false));
+/* ---- statistiques ---- */
+function renderStats(){
+  const T=trips.filter(t=>t.mode!=="report");
+  const kmAll=T.reduce((s,t)=>s+t.km,0);
+  $("stIntro").textContent=T.length?`Sur ${T.length} trajet${T.length>1?"s":""} saisis dans l'appli (${fmt(kmAll)} km). Les totaux de semaine repris des notes n'ont pas de conditions.`:"Les statistiques apparaîtront avec tes premiers trajets.";
+  const row=(ic,l,v,max,txt,zero)=>`<div class="srow ${zero?"zero":""}">${ic||"<span></span>"}<span>${esc(l)}</span><div class="bar"><i style="width:${max?v/max*100:0}%"></i></div><span class="v">${esc(txt)}</span></div>`;
+  $("stats").innerHTML=["trafic","lieux","lum","meteo"].map(k=>{
+    const vals=OPT[k].items.map(([v,l])=>{const km=T.filter(t=>k==="trafic"?t.trafic===v:t[k].includes(v)).reduce((s,t)=>s+t.km,0);return {v,l,km}});
+    const max=Math.max(...vals.map(x=>x.km));
+    return `<div class="sg"><h3>${esc(OPT[k].t)}</h3>${vals.map(x=>row(IC[x.v],x.l,x.km,max,fmt(x.km)+" km",!x.km)).join("")}</div>`}).join("");
+  const man=OPT.man.items.map(([v,l])=>{const ts=T.filter(t=>t.man.includes(v));const last=ts.map(t=>t.date).sort().pop();return {v,l,n:ts.length,last}});
+  const mx=Math.max(1,...man.map(m=>m.n));
+  $("stMan").innerHTML=man.map(m=>row(IC[m.v],m.l,m.n,mx,m.n?`${m.n} fois · ${parse(m.last).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}`:"pas encore",!m.n)).join("");
+  const W={};trips.forEach(t=>{const w=t.who||"Non renseigné";W[w]=W[w]||{km:0,n:0};W[w].km+=t.km;W[w].n++});
+  const wl=Object.entries(W).sort((a,b)=>b[1].km-a[1].km),wm=Math.max(1,...wl.map(x=>x[1].km));
+  $("stWho").innerHTML=wl.length?wl.map(([w,x])=>row("",w,x.km,wm,`${fmt(x.km)} km · ${x.n} trajet${x.n>1?"s":""}`,false)).join(""):'<p class="empty">Pas encore de trajet.</p>';
+}
+
+/* ---- récapitulatif PDF ---- */
+const loadJs=src=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+const P1=s=>String(s??"").replace(/[  ]/g," ").replace(/−/g,"-").replace(/[’]/g,"'").replace(/œ/g,"oe").replace(/→/g,"->").replace(/[^\x20-\xff\n]/g,"");
+async function makePdf(btn){
+  const msgs=document.querySelectorAll("[data-pdfmsg]");const say=t=>msgs.forEach(m=>m.textContent=t);
+  btn.disabled=true;say("Préparation du PDF…");
+  try{
+    await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+    const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:"mm",format:"a4"});
+    const c=calc(),P=c.P,red=[214,40,28];
+    doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text(P1("Carnet de conduite accompagnée"+(profil?.name?" - "+profil.name:"")),14,18);
+    doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(100);doc.text(P1("Édité le "+fdate(new Date())),14,24);doc.setTextColor(0);
+    const facts=[["Kilomètres parcourus",fmt(Math.floor(c.total))+" km sur 3 000"],["Kilomètres restants",fmt(Math.ceil(c.left))+" km"]];
+    if(P&&!P.notYet)facts.push(["Avance sur le programme",sign(P.advDone)+" km (fin de la semaine "+P.idx+")"],["Programme",fmt(P.weekly)+" km par semaine depuis le "+fdate(P.start)]);
+    if(c.d17)facts.push(["17 ans le",fdate(c.d17)+" ("+fmt(Math.max(0,Math.floor(c.weeksLeft)))+" semaines)"]);
+    if(c.need&&c.left>0)facts.push(["Nécessaire pour finir avant 17 ans",fmt(Math.ceil(c.need))+" km par semaine"]);
+    const base={styles:{font:"helvetica",fontSize:9,cellPadding:1.6},headStyles:{fillColor:red,textColor:255},margin:{left:14,right:14}};
+    doc.autoTable({...base,startY:30,theme:"plain",styles:{...base.styles,fontSize:10},columnStyles:{0:{fontStyle:"bold",cellWidth:70}},body:facts.map(r=>r.map(P1))});
+    const H=(t)=>{let y=doc.lastAutoTable.finalY+9;if(y>270){doc.addPage();y=18}doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text(P1(t),14,y);return y+3};
+    if(P&&!P.notYet){const rows=[];let cum=P.init+sumKm(null,P.start);
+      for(let i=0;i<=P.idx;i++){const km=sumKm(P.ws(i),P.ws(i+1)),cur=i===P.idx;if(!cur)cum+=km-P.weekly;
+        rows.push([`Semaine ${i+1}${cur?" (en cours)":""}`,P.ws(i).toLocaleDateString("fr-FR"),fkm(km),cur?"":sign(km-P.weekly),cur?"":sign(cum)])}
+      doc.autoTable({...base,startY:H("Semaine après semaine"),head:[["Semaine","Du","Km","Écart","Cumul"].map(P1)],body:rows.map(r=>r.map(P1))});}
+    const T=trips.filter(t=>t.mode!=="report");
+    const cond=[];["trafic","lieux","lum","meteo"].forEach(k=>OPT[k].items.forEach(([v,l])=>{const km=T.filter(t=>k==="trafic"?t.trafic===v:t[k].includes(v)).reduce((s,t)=>s+t.km,0);cond.push([OPT[k].t,l,fmt(km)+" km"])}));
+    doc.autoTable({...base,startY:H("Conditions de conduite"),head:[["Catégorie","Condition","Km"].map(P1)],body:cond.map(r=>r.map(P1))});
+    const man=OPT.man.items.map(([v,l])=>{const n=T.filter(t=>t.man.includes(v)).length;return [l,n?n+" fois":"pas encore"]});
+    doc.autoTable({...base,startY:H("Manoeuvres travaillées"),head:[["Manoeuvre","Réalisée"].map(P1)],body:man.map(r=>r.map(P1))});
+    const list=[...trips].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[parse(t.date).toLocaleDateString("fr-FR"),t.mode==="report"?"Total de la semaine (notes)":(t.name||""),fkm(t.km),t.min?dur(t.min):"",t.who,[...tagsOf(t),...t.man.map(v=>LABEL[v])].join(", ")]);
+    doc.autoTable({...base,startY:H("Tous les trajets"),head:[["Date","Trajet","Km","Durée","Accompagnateur","Conditions et manoeuvres"].map(P1)],body:list.map(r=>r.map(P1)),columnStyles:{2:{halign:"right"},5:{cellWidth:60}}});
+    const blob=doc.output("blob"),name=`carnet-conduite${profil?.name?"-"+profil.name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,""):""}-${ymd(new Date())}.pdf`;
+    let dl=null;try{dl=window.claude?.use?await window.claude.use("downloads"):null}catch(e){}
+    if(dl){try{await dl.save({filename:name,data:blob});say("PDF prêt.")}catch(e){say(e?.code==="declined"?"Téléchargement annulé.":"Le téléchargement n'est pas possible ici.")}}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();say("PDF téléchargé.")}
+  }catch(e){say("Impossible de créer le PDF pour le moment.")}
+  btn.disabled=false;setTimeout(()=>say(""),6000);
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pdf]");if(b)makePdf(b)});
+/* ---- démarrage ---- */
+const cleanP=p=>({name:String(p.name||""),birth:/^\d{4}-\d\d-\d\d$/.test(p.birth)?p.birth:"",initKm:Number(p.initKm)||0,startKm:Number(p.startKm)||0,start:/^\d{4}-\d\d-\d\d$/.test(p.start)?p.start:"",weekly:Number(p.weekly)||0,initUntil:/^\d{4}-\d\d-\d\d$/.test(p.initUntil)?p.initUntil:""});
+resetForm();render();
+fillSetup();
+let autoProfil=false;
+if(checkLive())go("conduire");else if(!profil?.birth||!profil?.start){autoProfil=true;go("profil")}else go(location.hash.slice(1)||"accueil",false);
+let unsubs=[];
+function connect(d,onlineTxt,pushLocal){
+  unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];db=d;readOnly=false;
+  let to=setTimeout(()=>{$("sync").textContent="Sauvegarde en ligne injoignable pour l'instant : les trajets restent sur cet appareil."},10000);
+  let gotT=false,gotP=false;const ok=()=>{if(gotT&&gotP){clearTimeout(to);$("sync").textContent=onlineTxt}};
+  unsubs.push(db.collection("trajets").onSnapshot(s=>{
+    const remote=s.docs.map(d=>d.data()).filter(t=>t&&t.id&&t.date&&Number(t.km)>0);
+    if(pushLocal&&!s.metadata.fromCache&&!gotT&&!remote.length&&trips.length){const local=trips;(async()=>{for(const t of local){try{await db.collection("trajets").doc(t.id).set(t)}catch(e){fail(e);break}}})()}
+    else trips=remote.map(norm);
+    if(!s.metadata.fromCache)gotT=true;cache();render();ok();
+  },e=>{clearTimeout(to);fail(e)}));
+  unsubs.push(db.doc("config/profil").onSnapshot(s=>{
+    if(s.exists){profil=cleanP(s.data());cache();
+      if(!$("fSetup").contains(document.activeElement))fillSetup();render();
+      if(autoProfil&&profil.birth&&profil.start&&!$("fSetup").contains(document.activeElement)){autoProfil=false;go("accueil")}}
+    else if(!s.metadata.fromCache&&profil?.birth){db.doc("config/profil").set(profil).catch(fail)}
+    if(!s.metadata.fromCache)gotP=true;ok();
+  },e=>{clearTimeout(to);fail(e)}));
+}
+const HOSTED=!!window.FB;
+const SKIP="aac-sans-compte";
+if(HOSTED){
+  $("sync").textContent="Connexion…";
+  const gate=on=>$("gate").classList.toggle("hidden",!on);
+  async function signIn(msgEl){msgEl.textContent="";try{await FB.signIn()}catch(e){msgEl.textContent="La connexion n'a pas abouti. Réessaie ; si une fenêtre a été bloquée, autorise-la."}}
+  $("gIn").onclick=()=>signIn($("gMsg"));$("aIn").onclick=()=>signIn($("aMsg"));
+  $("gSkip").onclick=()=>{try{localStorage.setItem(SKIP,"1")}catch(e){}gate(false)};
+  $("aOut").onclick=async()=>{await FB.signOut();go("accueil")};
+  let uid=null;
+  FB.onUser(u=>{
+    $("aIn").classList.toggle("hidden",!!u);$("aOut").classList.toggle("hidden",!u);
+    if(u){gate(false);$("acctTxt").textContent=`Connecté avec ${u.email||"ton compte Google"}. Tes trajets sont enregistrés dans ton compte.`;
+      if(uid!==u.uid){uid=u.uid;cacheKey=LS+":"+u.uid;loadCache();render();fillSetup();if(!profil?.birth||!profil?.start){autoProfil=true;go("profil")}connect(FB.db(u.uid),"Trajets enregistrés dans ton compte Google.",false)}}
+    else{const was=uid;uid=null;unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];db=null;if(was){cacheKey=LS;loadCache();render();fillSetup()}
+      $("acctTxt").textContent="Tu n'es pas connecté : les trajets restent sur ce téléphone seulement.";$("sync").textContent="Pas connecté : trajets gardés sur ce téléphone.";
+      let skip=false;try{skip=localStorage.getItem(SKIP)==="1"}catch(e){}gate(!skip)}
+  });
+}else{
+  $("aImp").classList.add("hidden");
+  $("acctTxt").textContent="Pour passer à la version en ligne, appuie sur « Exporter mes données » puis colle le texte dans « Importer des données » de la nouvelle version.";
+  (async()=>{
+    let d=null;try{d=await window.claude?.use?.("db")}catch(e){}
+    if(!d){$("sync").textContent="Trajets enregistrés sur cet appareil uniquement.";return}
+    connect(d,"Trajets sauvegardés en ligne.",true);
+  })();
+}
+/* ---- export / import ---- */
+$("aExp").onclick=async()=>{
+  const txt=JSON.stringify({carnet:1,profil,trips});
+  $("aBox").value=txt;$("aBox").readOnly=true;$("aBox").classList.remove("hidden");$("aImpRow").classList.add("hidden");
+  try{await navigator.clipboard.writeText(txt);$("aMsg").textContent="Données copiées. Colle-les dans « Importer des données » de la nouvelle version."}
+  catch(e){$("aBox").select();$("aMsg").textContent="Sélectionne tout le texte ci-dessous et copie-le."}
+};
+$("aImp").onclick=()=>{$("aBox").value="";$("aBox").readOnly=false;$("aBox").placeholder="Colle ici le texte copié avec « Exporter mes données »";$("aBox").classList.remove("hidden");$("aImpRow").classList.remove("hidden");$("aBox").focus()};
+$("aImpGo").onclick=async()=>{
+  let d=null;try{d=JSON.parse($("aBox").value.trim())}catch(e){}
+  if(!d||d.carnet!==1||!Array.isArray(d.trips)){$("aMsg").textContent="Ce texte n'est pas un export du carnet. Recopie-le en entier.";return}
+  const list=d.trips.filter(t=>t&&t.id&&/^\d{4}-\d\d-\d\d$/.test(t.date)&&Number(t.km)>0).map(norm);
+  $("aImpGo").disabled=true;$("aMsg").textContent=`Import de ${list.length} trajets…`;
+  for(const t of list)await saveTrip(t);
+  if(d.profil&&d.profil.birth)await saveProfil(cleanP(d.profil));
+  fillSetup();$("aImpGo").disabled=false;$("aBox").classList.add("hidden");$("aImpRow").classList.add("hidden");
+  $("aMsg").textContent=`${list.length} trajets importés.`;
+};
+}
+</script>
+</body>
+</html>
