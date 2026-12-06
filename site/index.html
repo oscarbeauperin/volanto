@@ -106,12 +106,21 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .lnk{background:none;border:0;padding:0;color:var(--red);font:600 14px Barlow,sans-serif;text-decoration:underline;cursor:pointer;min-height:auto}
 /* trips */
 .trips{list-style:none;margin:0;padding:0}
-.trip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.trip{border-top:1px solid var(--line)}
 .trip:first-child{border-top:0}
-.trip .t{font-weight:600}
+.trip summary{display:grid;grid-template-columns:44px minmax(0,1fr) auto 14px;gap:10px;align-items:center;padding:9px 0;cursor:pointer;list-style:none;min-height:52px}
+.trip summary::-webkit-details-marker{display:none}
+.trip summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-top:-4px;transition:transform .2s}
+.trip details[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.trip .sd{display:flex;flex-direction:column;align-items:center;line-height:1;background:var(--bg);border-radius:8px;padding:5px 0;font-size:12px;color:var(--mute);text-transform:lowercase}
+.trip .sd b{font:700 19px "Barlow Condensed",sans-serif;color:var(--ink)}
+.trip .sn{font-weight:600;font-size:15px;line-height:1.25;overflow:hidden}
+.trip .sn small{display:block;font-weight:400;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trip .sn .tag{font-weight:500}
+.trip .k{font:700 20px "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.trip .more{padding:0 0 12px 54px;display:grid;gap:6px}
 .trip .d{font-size:14px;color:var(--mute)}
-.trip .k{font:700 24px "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
-.trip .ops{grid-column:1/-1;display:flex;gap:8px}
+.trip .ops{display:flex;gap:8px;margin-top:2px}
 .trip .ops button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;min-height:36px;padding:0 12px;font:500 14px Barlow,sans-serif;cursor:pointer}
 .trip .ops button.del.arm{background:var(--red);color:#fff;border-color:var(--red)}
 .tag{display:inline-block;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin:2px 4px 0 0}
@@ -515,6 +524,8 @@ function calc(){
 
 /* ---- rendu ---- */
 let showAllWeeks=false;
+const openIds=new Set();
+document.addEventListener("toggle",e=>{const d=e.target;if(d.tagName==="DETAILS"&&d.dataset.id){d.open?openIds.add(d.dataset.id):openIds.delete(d.dataset.id)}},true);
 function render(){
   const c=calc(),P=c.P;
   $("title").textContent=profil?.name?`Le carnet de conduite ${/^[aeiouyhâéèêîôûAEIOUYHÉÈÊÎÔ]/.test(profil.name)?"d’":"de "}${profil.name}`:"Mon carnet de conduite accompagnée";
@@ -567,11 +578,15 @@ function render(){
   $("weeks").innerHTML=lim.map(r=>`<tr class="${r.cur?"cur":""} ${r.rep?"rep":""}"><td>${esc(r.lab)}<small>${esc(r.sub)}</small></td><td>${fmt(r.km,r.km%1?1:0)}</td><td>${r.rep?"":sp(r.d)}</td><td>${sp(r.cum)}${r.cur?"<small>si tu t'arrêtes là</small>":""}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">Pas encore de semaine à afficher.</td></tr>`;
   /* trajets */
   const list=[...trips].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
-  const li=(t,ops)=>{const h=Math.floor(t.min/60),m=t.min%60;
-    return `<li class="trip"><div><div class="t">${t.name?esc(t.name)+" · ":""}${esc(parse(t.date).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}))}${t.mode==="gps"?' <span class="tag">GPS</span>':""}</div>
-    <div class="d">${[t.mode==="report"?"Total de la semaine (repris des notes)":"",t.h1&&t.h2?`${t.h1} – ${t.h2}`:"",t.min?(h?h+" h "+pad(m):m+" min"):"",t.who?"avec "+esc(t.who):""].filter(Boolean).join(" · ")}</div>
-    <div>${tagsOf(t).map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>${t.man.length?`<div class="d">Manœuvres : ${t.man.map(v=>esc(LABEL[v])).join(", ")}</div>`:""}${t.note?`<div class="d">${esc(t.note)}</div>`:""}</div>
-    <div class="k">${fmt(t.km,t.km%1?1:0)} km</div>${readOnly||!ops?"":`<div class="ops"><button data-ed="${esc(t.id)}">Modifier</button><button class="del" data-del="${esc(t.id)}">Supprimer</button></div>`}</li>`};
+  const li=(t,ops)=>{const h=Math.floor(t.min/60),m=t.min%60,d=parse(t.date);
+    const sub=t.name||(t.mode==="report"?"Total de la semaine":t.min?(h?h+" h "+pad(m):m+" min"):"Trajet");
+    return `<li class="trip"><details data-id="${esc(t.id)}" ${openIds.has(t.id)?"open":""}><summary>
+    <span class="sd"><b>${esc(d.toLocaleDateString("fr-FR",{day:"numeric"}))}</b>${esc(d.toLocaleDateString("fr-FR",{month:"short"}).replace(".",""))}</span>
+    <span class="sn">${esc(sub)}${t.mode==="gps"?' <span class="tag">GPS</span>':""}<small>${esc(d.toLocaleDateString("fr-FR",{weekday:"long"}))}${t.who?" · "+esc(t.who):""}</small></span>
+    <span class="k">${fkm(t.km)} km</span></summary>
+    <div class="more"><div class="d">${[d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),t.mode==="report"?"Total de la semaine (repris des notes)":"",t.h1&&t.h2?`${t.h1} – ${t.h2}`:"",t.min?(h?h+" h "+pad(m):m+" min"):"",t.who?"avec "+esc(t.who):""].filter(Boolean).join(" · ")}</div>
+    <div>${tagsOf(t).map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>${t.man.length?`<div class="d">Manœuvres : ${t.man.map(v=>esc(LABEL[v])).join(", ")}</div>`:""}${t.note?`<div class="d">« ${esc(t.note)} »</div>`:""}
+    ${readOnly||!ops?"":`<div class="ops"><button data-ed="${esc(t.id)}">Modifier</button><button class="del" data-del="${esc(t.id)}">Supprimer</button></div>`}</div></details></li>`};
   const none=`<li class="empty">Aucun trajet pour l'instant. Appuie sur « Conduire » pour ajouter le premier.</li>`;
   $("trips").innerHTML=list.length?list.map(t=>li(t,1)).join(""):none;
   $("recent").innerHTML=list.length?list.slice(0,3).map(t=>li(t,0)).join(""):none;
