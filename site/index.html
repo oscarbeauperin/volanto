@@ -864,7 +864,7 @@ const cleanP=p=>({name:String(p.name||""),birth:/^\d{4}-\d\d-\d\d$/.test(p.birth
 resetForm();render();
 fillSetup();
 let autoProfil=false;
-if(checkLive())go("conduire");else if(!profil?.birth||!profil?.start){autoProfil=true;go("profil")}else go(location.hash.slice(1)||"accueil",false);
+if(checkLive())go("conduire");else if(!window.FB&&(!profil?.birth||!profil?.start)){autoProfil=true;go("profil")}else{go("accueil",false);history.replaceState(null,"",location.pathname+location.search)}
 let unsubs=[];
 function connect(d,onlineTxt,pushLocal){
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];db=d;readOnly=false;
@@ -881,6 +881,7 @@ function connect(d,onlineTxt,pushLocal){
       if(!$("fSetup").contains(document.activeElement))fillSetup();render();
       if(autoProfil&&profil.birth&&profil.start&&!$("fSetup").contains(document.activeElement)){autoProfil=false;go("accueil")}}
     else if(!s.metadata.fromCache&&profil?.birth){db.doc("config/profil").set(profil).catch(fail)}
+    else if(!s.metadata.fromCache&&!autoProfil){autoProfil=true;go("profil")}
     if(!s.metadata.fromCache)gotP=true;ok();
   },e=>{clearTimeout(to);fail(e)}));
 }
@@ -897,7 +898,7 @@ if(HOSTED){
   FB.onUser(u=>{
     $("aIn").classList.toggle("hidden",!!u);$("aOut").classList.toggle("hidden",!u);
     if(u){gate(false);$("acctTxt").textContent=`Connecté avec ${u.email||"ton compte Google"}. Tes trajets sont enregistrés dans ton compte.`;
-      if(uid!==u.uid){uid=u.uid;cacheKey=LS+":"+u.uid;loadCache();render();fillSetup();if(!profil?.birth||!profil?.start){autoProfil=true;go("profil")}connect(FB.db(u.uid),"Trajets enregistrés dans ton compte Google.",false)}}
+      if(uid!==u.uid){uid=u.uid;cacheKey=LS+":"+u.uid;loadCache();render();fillSetup();if(autoProfil&&profil?.birth&&profil?.start){autoProfil=false;go("accueil")}connect(FB.db(u.uid),"Trajets enregistrés dans ton compte Google.",false)}}
     else{const was=uid;uid=null;unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];db=null;if(was){cacheKey=LS;loadCache();render();fillSetup()}
       $("acctTxt").textContent="Tu n'es pas connecté : les trajets restent sur ce téléphone seulement.";$("sync").textContent="Pas connecté : trajets gardés sur ce téléphone.";
       let skip=false;try{skip=localStorage.getItem(SKIP)==="1"}catch(e){}gate(!skip)}
